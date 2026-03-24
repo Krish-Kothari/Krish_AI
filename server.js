@@ -12,6 +12,10 @@ function ensureToken() {
     }
 }
 
+function hasToken() {
+    return Boolean(HF_TOKEN && HF_TOKEN.trim());
+}
+
 function sendJson(res, status, payload) {
     res.writeHead(status, {
         'Content-Type': 'application/json; charset=utf-8',
@@ -65,27 +69,75 @@ async function readJsonBody(req) {
 }
 
 async function proxyText(messages) {
-    ensureToken();
-    const response = await fetch('https://router.huggingface.co/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-            Authorization: `Bearer ${HF_TOKEN}`,
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-            messages,
-            model: 'Qwen/Qwen2.5-1.5B-Instruct:featherless-ai',
-            max_tokens: 500,
-        }),
-    });
+    if (hasToken()) {
+        try {
+            const response = await fetch('https://router.huggingface.co/v1/chat/completions', {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${HF_TOKEN}`,
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    messages,
+                    model: 'Qwen/Qwen2.5-1.5B-Instruct:featherless-ai',
+                    max_tokens: 500,
+                }),
+            });
 
-    const text = await response.text();
-    if (!response.ok) {
-        throw new Error(`Text API error ${response.status}: ${text.slice(0, 300)}`);
+            const text = await response.text();
+            if (!response.ok) {
+                throw new Error(`Text API error ${response.status}: ${text.slice(0, 300)}`);
+            }
+
+            const data = JSON.parse(text);
+            return data.choices?.[0]?.message?.content?.trim() || "Sorry, I couldn't generate a response.";
+        } catch (error) {
+            console.warn('HF text failed, using fallback:', error.message);
+        }
     }
 
-    const data = JSON.parse(text);
-    return data.choices?.[0]?.message?.content?.trim() || "Sorry, I couldn't generate a response.";
+    try {
+        return await proxyTextViaPollinations(messages);
+    } catch (error) {
+        console.warn('Text provider fallback failed, using local fallback:', error.message);
+    }
+
+    return proxyTextViaLocal(messages);
+}
+
+function toPrompt(messages) {
+    const safeMessages = Array.isArray(messages) ? messages : [];
+    const lines = safeMessages
+        .filter((m) => m && typeof m.content === 'string' && m.content.trim())
+        .map((m) => `${m.role || 'user'}: ${m.content.trim()}`);
+
+    if (lines.length === 0) {
+        return 'You are a helpful assistant. Say hello.';
+    }
+
+    return lines.join('\n');
+}
+
+async function proxyTextViaPollinations(messages) {
+    const prompt = toPrompt(messages);
+    const endpoint = `https://text.pollinations.ai/${encodeURIComponent(prompt)}?model=openai`;
+    const response = await fetch(endpoint);
+
+    if (!response.ok) {
+        const err = await response.text();
+        throw new Error(`Text fallback failed ${response.status}: ${err.slice(0, 300)}`);
+    }
+
+    const text = (await response.text()).trim();
+    return text || "Sorry, I couldn't generate a response.";
+}
+
+function proxyTextViaLocal(messages) {
+    const prompt = toPrompt(messages);
+    const lastLine = prompt.split('\n').slice(-1)[0] || 'user: Hello';
+    const userText = lastLine.replace(/^user:\s*/i, '').trim() || 'Hello';
+
+    return `I could not reach the upstream AI provider right now. Here is a quick local fallback reply: ${userText}`;
 }
 
 async function fetchImageBufferFromUrl(imageUrl) {
@@ -100,19 +152,80 @@ async function fetchImageBufferFromUrl(imageUrl) {
 }
 
 async function proxyImage(prompt) {
-    try {
-        return await proxyImageViaRouterModel('black-forest-labs/FLUX.1-schnell', prompt);
-    } catch (error) {
-        console.warn('FLUX schnell failed, trying SDXL fallback:', error.message);
+    if (hasToken()) {
+        try {
+            return await proxyImageViaRouterModel('black-forest-labs/FLUX.1-schnell', prompt);
+        } catch (error) {
+            console.warn('FLUX schnell failed, trying SDXL fallback:', error.message);
+        }
+
+        try {
+            return await proxyImageViaRouterModel('stabilityai/stable-diffusion-xl-base-1.0', prompt);
+        } catch (error) {
+            console.warn('SDXL fallback failed, trying FAL queue:', error.message);
+        }
+
+        try {
+            return await proxyImageViaFal(prompt);
+        } catch (error) {
+            console.warn('FAL queue failed, using direct fallback:', error.message);
+        }
     }
 
     try {
-        return await proxyImageViaRouterModel('stabilityai/stable-diffusion-xl-base-1.0', prompt);
+        return await proxyImageViaPollinations(prompt);
     } catch (error) {
-        console.warn('SDXL fallback failed, trying FAL queue:', error.message);
+        console.warn('Image provider fallback failed, using local fallback:', error.message);
     }
 
-    return await proxyImageViaFal(prompt);
+    return proxyImageViaLocal(prompt);
+}
+
+async function proxyImageViaPollinations(prompt) {
+    const encodedPrompt = encodeURIComponent(prompt);
+    const seed = Date.now();
+    const url = `https://image.pollinations.ai/prompt/${encodedPrompt}?model=flux&width=768&height=768&seed=${seed}&nologo=true`;
+    const res = await fetch(url);
+
+    if (!res.ok) {
+        const err = await res.text();
+        throw new Error(`Image fallback failed ${res.status}: ${err.slice(0, 300)}`);
+    }
+
+    const contentType = res.headers.get('content-type') || 'image/png';
+    const arrayBuffer = await res.arrayBuffer();
+    return { buffer: Buffer.from(arrayBuffer), contentType };
+}
+
+function escapeHtml(text) {
+        return String(text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+}
+
+function proxyImageViaLocal(prompt) {
+        const safePrompt = escapeHtml(prompt).slice(0, 120);
+        const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="768" viewBox="0 0 768 768">
+    <defs>
+        <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#0f172a"/>
+            <stop offset="100%" stop-color="#1d4ed8"/>
+        </linearGradient>
+    </defs>
+    <rect width="768" height="768" fill="url(#bg)"/>
+    <text x="50%" y="44%" text-anchor="middle" fill="#e2e8f0" font-family="Arial, sans-serif" font-size="28">AI image service unavailable</text>
+    <text x="50%" y="52%" text-anchor="middle" fill="#cbd5e1" font-family="Arial, sans-serif" font-size="20">Prompt:</text>
+    <text x="50%" y="58%" text-anchor="middle" fill="#f8fafc" font-family="Arial, sans-serif" font-size="24">${safePrompt}</text>
+</svg>`;
+
+        return {
+                buffer: Buffer.from(svg, 'utf-8'),
+                contentType: 'image/svg+xml; charset=utf-8',
+        };
 }
 
 async function proxyImageViaRouterModel(modelId, prompt) {
@@ -232,7 +345,8 @@ const MIME_TYPES = {
 };
 
 function serveStatic(req, res) {
-    const rawPath = req.url === '/' ? '/index.html' : req.url;
+    const pathname = new URL(req.url, `http://${req.headers.host || 'localhost'}`).pathname;
+    const rawPath = pathname === '/' ? '/index.html' : pathname;
     const safePath = path.normalize(rawPath).replace(/^\.+/, '');
     const filePath = path.join(ROOT, safePath);
 
