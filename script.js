@@ -22,9 +22,9 @@ const toast = document.getElementById('toast');
 
 let inputMode = 'text';
 
-const API_BASE = (window.location.hostname === 'localhost' && window.location.port === '3002')
-    ? ''
-    : 'http://localhost:3002';
+const API_BASE = (window.location.hostname === 'localhost' && window.location.port !== '3002')
+    ? 'http://localhost:3002'
+    : '';
 
 // Auto-resize textarea
 userInput.addEventListener('input', function () {
