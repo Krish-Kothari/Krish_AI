@@ -22,6 +22,10 @@ const toast = document.getElementById('toast');
 
 let inputMode = 'text';
 
+const API_BASE = (window.location.hostname === 'localhost' && window.location.port === '3002')
+    ? ''
+    : 'http://localhost:3002';
+
 // Auto-resize textarea
 userInput.addEventListener('input', function () {
     this.style.height = 'auto';
@@ -115,7 +119,7 @@ async function handleGenerateImage() {
 
 // Text API
 async function queryText(messages) {
-    const response = await fetch('/api/text', {
+    const response = await fetch(`${API_BASE}/api/text`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -133,7 +137,7 @@ async function queryText(messages) {
 
 // Image API
 async function generateImage(prompt) {
-    const response = await fetch('/api/image', {
+    const response = await fetch(`${API_BASE}/api/image`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
