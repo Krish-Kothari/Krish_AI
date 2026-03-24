@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Advanced AI Chatbot with intelligent text and image generation">
+    <title>Krish AI - Smart Chatbot</title>
+    <!-- Google Fonts for modern typography -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Main Chat Area -->
+        <main class="chat-container">
+            <header class="chat-header">
+                <div class="header-titles">
+                    <div>
+                        <h1><i class="fa-solid fa-sparkles"></i> Krish AI</h1>
+                        <p class="status-indicator"><span class="dot online"></span> Ready to chat</p>
+                    </div>
+                </div>
+                <div class="header-actions">
+                    <button id="clear-chat" class="btn danger-btn" title="Clear chat history">
+                        <i class="fa-solid fa-trash-can"></i> Clear
+                    </button>
+                </div>
+            </header>
+
+            <div class="chat-history" id="chat-history">
+                <!-- Welcome Message -->
+                <div class="message bot-message">
+                    <div class="message-avatar">
+                        <i class="fa-solid fa-robot"></i>
+                    </div>
+                    <div class="message-bubble">
+                        <p><strong>Welcome to Krish AI!</strong></p>
+                        <p>I'm your intelligent assistant powered by cutting-edge AI. I can help you with:</p>
+                        <p style="margin-top: 10px; font-size: 0.9rem;">
+                            💬 Natural conversations<br>
+                            🎨 Stunning image generation<br>
+                            🚀 Creative writing & coding
+                        </p>
+                        <p class="hint"><strong>💡 Tip:</strong> Type a message to chat, or enter a prompt and click the image icon to generate AI art.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="loading-indicator" id="loading-indicator" style="display: none;">
+                <div class="typing-dots">
+                    <span></span><span></span><span></span>
+                </div>
+                <p id="loading-text">Creating magic...</p>
+            </div>
+
+            <footer class="chat-input-area">
+                <div class="input-toolbar">
+                    <div class="mode-switch" role="group" aria-label="Input mode">
+                        <button id="mode-text-btn" class="mode-btn active" type="button" aria-pressed="true">
+                            <i class="fa-solid fa-message"></i>
+                            <span>Text</span>
+                        </button>
+                        <button id="mode-image-btn" class="mode-btn" type="button" aria-pressed="false">
+                            <i class="fa-solid fa-image"></i>
+                            <span>Image</span>
+                        </button>
+                    </div>
+                    <p id="toolbar-tip" class="toolbar-tip">Text mode: press Enter to send message.</p>
+                    <button id="generate-image-btn" class="image-cta" title="Generate AI image" aria-label="Generate AI image">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>Generate Image</span>
+                    </button>
+                </div>
+                <div class="input-wrapper">
+                    <textarea id="user-input" placeholder="Ask anything or describe an image..." rows="1"></textarea>
+                    <div class="action-buttons">
+                        <button id="send-btn" class="action-btn send-btn" title="Send message" aria-label="Send message">
+                            <i id="send-btn-icon" class="fa-solid fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+            </footer>
+        </main>
+    </div>
+    
+    <!-- Notification Toast -->
+    <div id="toast" class="toast">Action completed!</div>
+
+    <script src="script.js"></script>
+</body>
+</html>
